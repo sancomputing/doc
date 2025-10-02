@@ -1,0 +1,392 @@
+---
+sidebar_position: 1
+draft: false
+tags: [AIDriven, AgenticArchitectures, Composability, AutonomousEnterpriseOperation]
+---
+
+# Application Lifecycle
+
+### I. Compilation process
+
+a. Các bước biên dịch
+
+1. **.NET Compiler Platform (Roslyn)**
+    - Dịch source `.cs` → **IL (Intermediate Language)** + Metadata → **Assembly** (`.exe` hoặc `.dll`).
+2. **Metadata**
+    - Lưu trữ thông tin về class, namespace, phương thức, thuộc tính… CLR (Common Language Runtime) dùng Metadata để quản lý và thực thi.
+
+<div style={{ display: "flex", gap: "20px", marginTop: "20px" }}>
+
+  <div style={{ flex: "1" }}>
+
+```mermaid
+%%{init: {
+  "flowchart": { "nodeSpacing": 10, "rankSpacing": 20, "edgeLength": 30 },
+  "themeVariables": { "fontSize": "10px", "padding": 0 }
+}}%%
+flowchart TD
+    A(["C# Source Code"])
+
+    subgraph PARSING["PARSING"]
+        direction LR
+        B1(["Lexer / Scanner<br>- Tokenize keywords, identifiers, literals"])
+        L[/"-"/]
+        B2(["Syntax Parser<br>- Build Concrete **Syntax Tree**"])
+    end
+
+    A --> B1
+    A --> B2
+
+
+    L --> C(["Syntax Tree (AST)<br>- SyntaxNode, SyntaxToken, SyntaxTrivia<br>- Preserves whitespace & comments"])
+
+    C --> D(["Semantic Analysis<br>- Type checking<br>- Scope & name binding<br>- Generate Symbol Table & **SemanticModel**"])
+
+    D --> E(["Binding<br>- Resolve overloads<br>- Map syntax to semantic operations"])
+
+    E --> F(["IL Generation<br>- Produce CIL (IL)<br>- Generate metadata (types, members, assembly manifest)"])
+
+    F --> G(["Emission<br>- Write DLL/EXE (manifest + metadata)"])
+
+    style A fill:#4caf50,stroke:#333,stroke-width:0px,color:#fff
+    style F fill:#2196f3,stroke:#333,stroke-width:0px,color:#fff
+    style G fill:#4caf50,stroke:#333,stroke-width:0px,color:#fff
+    classDef compact font-size:10px,padding:0px;
+    class A,B1,B2,C,D,E,F compact;
+
+```
+
+  </div>
+
+  <div style={{ flex: "1" }}>
+
+ . 
+  1. Lexing & Parsing → Syntax Tree
+.
+
+  </div>
+
+</div>
+
+```mermaid
+%%{init: {
+  "flowchart": { "nodeSpacing": 10, "rankSpacing": 20, "edgeLength": 30 },
+  "themeVariables": { "fontSize": "10px", "padding": 0 }
+}}%%
+flowchart TD
+    A(["C# Source Code"])
+
+    subgraph PARSING["PARSING"]
+        direction LR
+        B1(["Lexer / Scanner<br>- Tokenize keywords, identifiers, literals"])
+        L[/"-"/]
+        B2(["Syntax Parser<br>- Build Concrete Syntax Tree"])
+    end
+
+    A --> B1
+    A --> B2
+
+
+    L --> C(["Syntax Tree (AST)<br>- SyntaxNode, SyntaxToken, SyntaxTrivia<br>- Preserves whitespace & comments"])
+
+    C --> D(["Semantic Analysis<br>- Type checking<br>- Scope & name binding<br>- Generate Symbol Table & SemanticModel"])
+
+    D --> E(["Binding<br>- Resolve overloads<br>- Map syntax to semantic operations"])
+
+    E --> F(["IL Generation<br>- Produce CIL (IL)<br>- Generate metadata (types, members, assembly manifest)"])
+
+    F --> G(["Emission<br>- Write DLL/EXE (manifest + metadata)"])
+
+    style A fill:#4caf50,stroke:#333,stroke-width:0px,color:#fff
+    style F fill:#2196f3,stroke:#333,stroke-width:0px,color:#fff
+    style G fill:#4caf50,stroke:#333,stroke-width:0px,color:#fff
+    classDef compact font-size:10px,padding:0px;
+    class A,B1,B2,C,D,E,F compact;
+
+```
+
+
+
+b. Vai trò của CLR
+
+- Nạp assembly.
+- Quản lý bộ nhớ (Garbage Collection).
+- Quản lý thread và đồng bộ.
+
+c. JIT (Just-In-Time Compilation)/ RyuJIT
+
+- Khi chạy, CLR dùng **JIT compiler** sẽ dịch từng đoạn IL thành mã máy thực tế. Các phương thức chỉ được JIT khi lần đầu gọi → giúp tiết kiệm thời gian biên dịch.
+
+d. Các kiểu biên dịch
+
+1. **RyuJIT** (hiện tại JIT mặc định của .NET Core/.NET 5+)
+Chạy phần nào dịch phần đó.
+2. **ReadyToRun (R2R) / Crossgen
+Dịch trước một phần** sang mã máy → **khởi động nhanh hơn.**
+3. **AOT (Ahead-Of-Time) Compilation – Native AOT**
+Biên dịch toàn bộ IL → mã máy **ngay từ lúc publish**.
+Tạo ra executable chạy mà **không cần JIT và gần như không cần CLR**.
+Ưu điểm: chạy rất nhanh, khởi động nhanh, phù hợp microservices / serverless.
+Nhược điểm: ít linh hoạt, build lâu hơn, chưa hỗ trợ tất cả thư viện.
+
+### II. Packaging
+
+a. Đóng gói cơ bản
+
+- Khi biên dịch, các file `.cs` trong **project** sẽ được biên dịch thành:
+    - **.exe** (nếu project là ứng dụng console, WinForms, WPF).
+    - **.dll** (nếu project là thư viện hoặc ASP.NET Core web app).
+- Các file phụ thuộc (dependency) cũng có thể đi kèm, ví dụ các file `.dll` của NuGet packages.
+
+b. Các hình thức đóng gói phổ biến
+
+1. **Assembly** (mặc định)
+    - Output cơ bản của project: `.exe` hoặc `.dll`. Được sử dụng trực tiếp khi chạy hoặc tham chiếu từ project khác.
+2. **NuGet Package (.nupkg)**
+    - Nếu viết thư viện dùng chung, có thể đóng gói thành package để đưa lên **NuGet Gallery**.
+3. **Framework-dependent deployment**
+    - Chỉ đóng gói file chương trình (`.dll`, `.exe`) mà không kèm .NET runtime. Máy đích phải cài .NET runtime sẵn.
+4. **Self-contained deployment**
+    - Đóng gói cả chương trình + runtime .NET. Tạo ra bộ file lớn hơn, nhưng chạy trên máy không cần cài .NET.
+5. **Single-file executable**
+    - .NET Core 3.1+ và .NET 5+ hỗ trợ gom toàn bộ (code + runtime) vào **một file .exe duy nhất**..
+
+### III. Deployment
+
+a. Đối với ứng dụng console / desktop
+
+- Có thể **copy trực tiếp file .exe + các DLL phụ thuộc** sang máy đích. Nếu build dạng **self-contained** hoặc **single-file**, chỉ cần duy nhất 1 file `.exe`.
+
+b. Đối với ứng dụng web (ASP.NET Core)
+
+- Có 2 cách chính:
+    1. **Host trên IIS** (Windows): publish project rồi cấu hình IIS để chạy.
+    2. **Kestrel + Reverse Proxy** (Linux/Windows): chạy web server Kestrel, proxy qua Nginx hoặc Apache.
+
+c. Đối với phần mềm cần bộ cài
+
+- Có thể tạo **installer**:
+    - **ClickOnce**: tạo bộ cài đặt và cập nhật tự động cho ứng dụng desktop.
+    - **MSI / Setup Project**: dùng để build file cài đặt truyền thống trên Windows.
+
+d. Cài đặt đa nền tảng
+
+- Với .NET 5/6/7+, có thể build cho **Windows, Linux, macOS**.
+- Hỗ trợ **Docker** → gói ứng dụng vào container để triển khai nhanh chóng trên cloud/server.
+
+### IV. Execution process
+
+1. Người dùng chạy ứng dụng
+
+- **Desktop app**: double click `.exe`.
+- **Web app (ASP.NET Core)**: chạy lệnh `dotnet run` hoặc host trên IIS/Kestrel.
+- **Hệ điều hành (OS loader)** thực hiện:
+    - Map file `.exe` (thực chất là một assembly chứa IL + metadata) vào bộ nhớ RAM. Sau đó vào “CLR stub” (một bootstrapper) → load **CLR runtime DLL** (ví dụ `clr.dll` hoặc `coreclr.dll`).
+    - Tạo **process** mới với **virtual address space** riêng (không gian địa chỉ ảo) cho tiến trình.
+
+---
+
+2. CLR khởi động
+
+- **CLR** được load vào tiến trình (không gian địa chỉ ảo).
+- CLR thực hiện:
+    - **Đọc metadata** để lấy thông tin về namespace, class, method và quản lý cách các assembly khác được load (có thể từ GAC, nuget folder, hay ứng dụng copy local).
+    - Tạo **internal data structures** (method table, type hierarchy, v.v.).
+    - CLR sẽ tạo **1 method table cho `Animal`**, và **1 method table cho `Dog`**.
+    - Mỗi object của `Animal` hay `Dog` trong heap đều có **con trỏ tới method table** tương ứng với class của nó.
+    - **Đa hình (polymorphism)**: khi bạn gọi `animal.Speak()` thì CLR nhìn vào **method table mà object trỏ tới** để quyết định chạy `Animal.Speak` hay `Dog.Speak`.
+    - **JIT binding**: Khi một method lần đầu được gọi, JIT compile IL → native code, rồi cập nhật địa chỉ trong method table. Từ lần sau gọi thẳng native code.
+    - **Hiệu năng**: Thay vì tìm trong metadata mỗi lần, CLR chỉ cần theo con trỏ method table.
+
+➡️ Lúc này, tiến trình đã có **vùng nhớ riêng**, CLR “nằm trong tiến trình” để quản lý việc chạy code.
+
+---
+
+3. Phân bổ bộ nhớ (Memory Layout trong tiến trình .NET). Trong tiến trình, bộ nhớ ảo được chia ra các vùng chính:
+
+<div style={{ display: "flex", gap: "20px", marginTop: "20px" }}>
+
+  <div style={{ flex: "1" }}>
+
+**Process Virtual Address Space** (do OS quản lý - mỗi process có riêng)
+
+- **Code Segment** (OS quản lý)
+    - Chứa tất cả vùng memory có quyền EXECUTE
+    - Map từ file PE: IL + metadata + native stub sẵn có
+    - Chứa cả code do JIT sinh ra (nằm trong Code Heap)
+    - **PE-mapped sections** (từ assemblies/ DLL/EXE)
+        - `.text` (IL in PE, native stubs nếu có)
+        - `.rsrc`, `.reloc`, v.v.
+    - **CLR Loader Areas** (CLR quản lý; một số phân vùng có EXECUTE)
+        - **Loader Heap (non-exec regions)**
+            - MethodTable(s) (1 per type): vtable slots, type size, ptr → metadata/EEClass
+            - EEClass / Type Info / Module Data: layout, field offsets, inheritance, static fields (per-module/per-AppDomain)
+            - MethodDesc, TypeDef lookup tables, binding/loader structures
+        - **Code Heaps (executable subregions of Loader allocations)**
+            - Native code blocks (mỗi method JITed)
+            - Stubs / Thunks / Helper code
+            - JIT có thể tách riêng heap cho hot/slow code
+- **Metadata Segment** (OS map từ PE; CLR đọc & parse)
+    - Đọc trực tiếp từ file assembly (PE section)
+    - Chứa IL streams, metadata tables (TypeDef, MethodDef…), manifest
+- **GC Heap** (CLR GC quản lý)
+    - Chứa tất cả managed object (reference types)
+    - Chia generations (Gen 0, Gen 1, Gen 2, LOH)
+    - **Allocation Contexts / TLABs (Thread Local Allocation Buffers)**
+        - Reserved per-thread region for fast bump-pointer alloc
+        - Khi hết, thread lấy thêm từ free list / heap
+    - **Object Instances** (placed in the heap generations)
+    - **Các cấu trúc GC runtime ngoài GC-heap nhưng liên quan trực tiếp**
+        - Free List / Free Block Metadata (CLR GC-managed native data)
+            - Metadata structures (ngoài heap): mỗi phân vùng (Gen0, Gen1, Gen2, LOH) có 1 danh sách các block trống sau khi GC thu gom
+            - Khi cần cấp phát object mới, GC duyệt free list để tìm block phù hợp
+        - Card Table / Write-Barrier Table (CLR GC-managed native data)
+            - Bitmap/array đánh dấu card đã ghi → hỗ trợ generational GC
+        - Ephemeral Region Descriptors / Segment Table
+            - Thông tin các segment heap, biên vùng Gen0/Gen1...
+        - Handle Table (CLR GC-managed)
+            - Quản lý GCHandle entries (strong, weak, pinned, dependents) trỏ vào objects trên heap
+            - Giúp CLR quản lý các reference đặc biệt (pinned, weak reference, …)
+        - Finalization Queue (CLR GC-managed)
+            - Giữ reference trỏ tới objects có finalizer (~Destructor)
+            - Khi GC thấy object unreachable → đặt vào f-reachable queue
+            - Finalizer thread chạy destructor trước khi GC thu gom
+- **Threading Infrastructure**
+    - **Thread Stacks** (OS cấp phát; mỗi thread 1 stack)
+        - StackFrames: locals, call frames, return addresses
+        - Với ref type: lưu địa chỉ object
+        - Với value type: lưu trực tiếp giá trị
+    - **CLR Thread Objects** (native structures CLR-managed)
+        - Map OS thread ↔ CLR Thread, scheduler state, thread ID, transition info
+    - **Thread Local Storage (TLS)** (OS + CLR)
+        - Lưu biến `[ThreadStatic]` hoặc dữ liệu riêng per-thread
+- **AppDomain / Domain-local Storage** (CLR-managed)
+    - Lưu biến `[ContextStatic]` và static fields tách biệt theo AppDomain
+- **Static Data Segment** (CLR quản lý; .NET app ít dùng, native app C/C++ dùng nhiều)
+    - Lưu các static fields của type
+    - Một bản cho mỗi AppDomain
+- **Sync Block Table** (CLR-managed native data)
+    - Lưu thông tin monitor/lock per-object, cached hashcode, COM interop data
+    - Entry chỉ cấp khi object cần sync/hashcode/interop
+- **JIT & Execution Engine Structures** (CLR-managed)
+    - MethodDesc / MethodTable entries (metadata về method)
+    - JIT Code Manager
+        - Mapping IL offset ↔ native offset (debugging, stackwalk, exception handling)
+    - Exception Handling Tables (per-method, EH clauses)
+    - JIT caches / inline caches / profile data (runtime-managed)
+- **Domain/Process-level Runtime Auxilliary Data**
+    - Profiling & Debugging data (Debug TLS, debug info, PDB mappings)
+    - Interop data: RCW/CCW tables, marshaling caches
+    - Security / Code Access structures (runtime-managed)
+- **OS / Native resources mapped by CLR**
+    - File mappings, native threads, OS synchronization objects, virtual memory protections
+
+---
+
+  </div>
+  <div style={{ flex: "1" }}>
+1. **Code Segment (cấp độ bộ nhớ do OS quản lý)**
+    - Ban đầu chứa **IL code**. Sau khi JIT dịch, mã máy được đặt trong code heap (Code Heap: cấp độ bộ nhớ do CLR quản lý). CPU fetch lệnh trực tiếp từ đây để thực thi.
+2. **Heap (Managed Heap)**
+    - Chứa **reference type, mảng, chuỗi…**.
+    - Khi `new` một object: CLR cấp phát vùng nhớ trên heap và trả về **địa chỉ tham chiếu** lưu trong stack.
+    - Có nhiều thế hệ (Generations 0, 1, 2) để Garbage Collector quản lý.
+        - **Gen 0**: object mới tạo.
+        - **Gen 1**: object “sống sót” sau một lần GC.
+        - **Gen 2**: object lâu dài (ví dụ: Singleton, cache).
+        - **Large Object Heap (LOH)**: lưu object > 85KB (ví dụ: mảng lớn).
+        - **Garbage Collector (GC)** tự động quét heap, thu hồi vùng nhớ object không còn được tham chiếu.
+3. **Stack (Thread Stack)**
+    - Mỗi thread có một stack riêng.
+    - Lưu **biến cục bộ, tham chiếu hàm (tham chiếu đến object trên heap), con trỏ trả về,** biến **value type** (int, double, struct) thường nằm trực tiếp trên stack (nếu không được “boxed”).
+    - Khi hàm được gọi: CLR tạo **stack frame** (push vào stack frame). Khi hàm kết thúc: Pop stack frame → giải phóng biến cục bộ ngay lập tức.
+4. **Static Data Segment**
+    - Lưu biến tĩnh (`static`) và hằng số. Biến static sống suốt vòng đời chương trình, không bị GC thu hồi.
+5. **Metadata**
+    - Metadata: Mô tả chi tiết về assembly, class nào, method nào, kiểu dữ liệu, namespace…
+6. **Method Table**
+    - Method Table: Với mỗi class, CLR tạo một bảng chứa:
+        - Con trỏ tới metadata.
+        - Con trỏ tới code thực thi (sau JIT). Khi gọi method, CLR tra method table để biết code nằm ở đâu.
+7. **Vùng đặc biệt khác**
+    - Handle Table: CLR dùng để quản lý **GC handles** cho object (weak reference, pinned object).
+    - Finalization Queue: Nếu object có `finalizer (~ClassName)` thì trước khi GC dọn, object sẽ được đưa vào hàng đợi này để cleanup.
+    - Thread Local Storage (TLS): Mỗi thread có thể có dữ liệu riêng biệt. Ví dụ: biến `ThreadStatic`.
+  </div>
+
+</div>
+
+---
+
+4. JIT Compiler hoạt động
+
+- Khi một method được gọi lần đầu:
+    1. CLR kiểm tra Method Table.
+    2. Nếu method chưa JIT → **JIT dịch IL → mã máy native code**.
+    3. JIT ghi mã máy này vào **Code Segment**.
+    4. Method Table được cập nhật để trỏ đến mã máy này.
+- Lần sau gọi lại method đó → CPU nhảy thẳng đến native code (không cần JIT lại).
+
+---
+
+5. CPU thực thi (Instruction Cycle)
+
+Sau khi JIT đã tạo ra mã máy, CPU bắt đầu **chu kỳ lệnh (instruction cycle):**
+
+1. **Program Counter (PC)** (hay Instruction Pointer - IP trong x86/x64):
+    - Giữ địa chỉ của lệnh tiếp theo.
+    - Ban đầu, PC trỏ đến entry point (ví dụ: `Main()`).
+2. **Fetch (nạp lệnh)**:
+    - CPU đọc lệnh từ **Code Segment** thông qua PC.
+    - PC được tăng lên để trỏ tới lệnh tiếp theo.
+3. **Decode (giải mã)**:
+    - Bộ giải mã lệnh (instruction decoder) dịch lệnh máy thành tín hiệu điều khiển.
+4. **Execute (thực thi)**:
+    - ALU (Arithmetic Logic Unit) thực hiện phép toán, truy cập thanh ghi, hoặc đọc/ghi từ bộ nhớ.
+5. **Memory Access (nếu có)**:
+    - Nếu lệnh cần đọc/ghi biến → CPU truy cập **Stack** hoặc **Heap**.
+    - Các con trỏ trong IL được CLR dịch sang địa chỉ cụ thể trong Heap.
+6. **Write-back**:
+    - Kết quả được ghi vào thanh ghi hoặc vùng nhớ tương ứng.
+7. **Loop**:
+    - Quay lại bước **Fetch**, tiếp tục cho đến khi kết thúc chương trình.
+
+---
+
+6. Thực thi chương trình với CLR quản lý
+
+Trong suốt quá trình chạy, CLR làm thêm các việc:
+
+- **Quản lý bộ nhớ Heap** bằng **Garbage Collector**:
+    - Theo dõi object còn tham chiếu.
+    - Thu hồi vùng nhớ không còn dùng.
+- **Quản lý exception**:
+    - Khi lỗi xảy ra → CLR kiểm tra stack unwinding → nhảy đến khối `catch`.
+- **Quản lý đa luồng (multithreading)**:
+    - Mỗi thread có stack riêng.
+    - CLR quản lý synchronization (lock, async/await).
+
+---
+
+7. Kết thúc chương trình
+
+- Khi hàm `Main()` hoặc request web kết thúc:
+    - CLR giải phóng tài nguyên (I/O, handle, memory).
+    - GC dọn dẹp heap lần cuối.
+    - Tiến trình bị hủy, quyền điều khiển trả lại cho hệ điều hành.
+
+<div style={{ display: "flex", gap: "20px", marginTop: "20px" }}>
+
+  <div style={{ flex: "1" }}>
+
+.
+
+  </div>
+
+  <div style={{ flex: "1" }}>
+
+.
+
+  </div>
+
+</div>

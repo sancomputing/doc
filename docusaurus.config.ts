@@ -25,6 +25,11 @@ const config: Config = {
     locales: ['en'],
   },
 
+  markdown: {
+    mermaid: true,
+  },
+  themes: ['@docusaurus/theme-mermaid'],
+
   presets: [
     [
       'classic',
@@ -66,6 +71,13 @@ const config: Config = {
   ],
   themeConfig: {
     image: 'img/docusaurus-social-card.jpg',
+    mermaid: {
+      theme: { light: 'neutral', dark: 'forest' },
+      options: {
+        layout: 'elk',
+        look: 'neo'
+      }
+    },
     algolia: {
       appId: 'HP18OGBZW2',
       apiKey: '9bd64148870b9df52c473a1dc9b6850b',
